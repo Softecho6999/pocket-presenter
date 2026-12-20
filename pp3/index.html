@@ -1,0 +1,191 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Pocket Presenter AI</title>
+<style>
+:root{--ws:#1b1f27;--pn:#252a34;--ln:#3a4150;--tx:#e9ecf2;--mu:#8e97a8;--ac:#ff3d9a;--mount:#e8e4da}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--ws);color:var(--tx);font:14px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;display:grid;grid-template-rows:56px 1fr;overflow:hidden}
+.disp{font-family:Bahnschrift,"Arial Narrow","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:.2px}
+button,input,select,textarea{font:inherit;color:var(--tx)}
+button{background:var(--pn);border:1px solid var(--ln);border-radius:6px 14px 6px 14px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--ac)}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.go{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
+input,textarea,select{width:100%;background:#1b1f27;border:1px solid var(--ln);border-radius:4px;padding:8px 10px}
+label{display:block;color:var(--mu);margin:11px 0 4px;font-size:12px}
+#top{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--ln);background:var(--pn)}
+#top h1{margin:0 auto 0 0;font-size:22px;font-weight:700}#top h1 i{font-style:normal;color:var(--ac)}
+#app{display:grid;grid-template-columns:200px 1fr 340px;min-height:0}
+#strip{background:#14171d;border-right:1px solid var(--ln);overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:14px}
+.mt{background:var(--mount);border-radius:3px 12px 3px 12px;padding:9px 9px 18px;cursor:pointer;position:relative;box-shadow:0 2px 0 #0007;transition:transform .15s}
+.mt:hover{transform:rotate(-1.2deg)}.mt.on{outline:3px solid var(--ac);outline-offset:3px}
+.mt canvas{width:100%;display:block;border-radius:1px}.mt b{position:absolute;right:10px;bottom:2px;font:700 11px Bahnschrift,sans-serif;color:#555}
+#mid{display:flex;flex-direction:column;padding:18px 22px;gap:12px;min-width:0;overflow:auto}
+#stage{width:100%;aspect-ratio:16/9;border-radius:4px;box-shadow:0 14px 40px #0009;background:#000}
+#st{color:var(--mu);min-height:20px}
+#rt{background:var(--pn);border-left:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;border-bottom:1px solid var(--ln)}
+#tabs button{flex:1;border:0;border-radius:0;background:none;padding:12px 4px;color:var(--mu)}
+#tabs button.on{color:var(--tx);box-shadow:inset 0 -3px var(--ac)}
+.pg{display:none;padding:6px 16px 20px;overflow:auto}.pg.on{display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.grid img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;cursor:pointer;border:2px solid transparent;background:#000}.grid img:hover{border-color:var(--ac)}
+.h{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--ln)}
+#show{position:fixed;inset:0;background:#000;display:none;z-index:9;align-items:center;justify-content:center}
+@media(prefers-reduced-motion:reduce){.mt{transition:none}}
+</style></head><body>
+<div id="top"><h1 class="disp">Pocket Presenter <i>AI</i></h1>
+<button id="bNew">New project</button><button id="bOpen">Projects</button><button id="bPlay" class="go">Play slideshow</button>
+<button id="bPptx">PPTX</button><button id="bPdf">PDF</button><button id="bPng">PNG</button><button id="bCanva">Open in Canva</button></div>
+<div id="app"><div id="strip"></div>
+<div id="mid"><canvas id="stage" width="1280" height="720"></canvas><div id="st"></div>
+<label>Speaker notes</label><textarea id="eNotes" rows="4"></textarea></div>
+<div id="rt"><div id="tabs"><button data-p="g" class="on">Write</button><button data-p="s">Slide</button><button data-p="i">Images</button><button data-p="h">History</button></div>
+<div class="pg on" id="pg-g">
+<label>AI engine</label><select id="prov"><option value="claude">Claude (online, best quality)</option><option value="ollama">Ollama (offline, on this PC)</option></select>
+<label id="kl">Claude API key</label><input id="key" type="password" placeholder="sk-ant-…">
+<label>Model name</label><input id="model">
+<label>Topic</label><textarea id="topic" rows="3" placeholder="What is the presentation about?"></textarea>
+<label>Number of slides</label><input id="count" type="number" min="1" value="10">
+<label>Audience and tone</label><input id="aud" value="students, clear and engaging">
+<label><input id="web" type="checkbox" checked style="width:auto"> Research the web first (Claude only)</label>
+<div class="row"><button id="bGen" class="go" style="flex:1">Write the deck</button><button id="bStop">Stop</button></div></div>
+<div class="pg" id="pg-s">
+<label>Title</label><input id="eTitle"><label>Bullets, one per line</label><textarea id="eBul" rows="5"></textarea>
+<label>Layout</label><select id="eLay"><option value="bullets">Title and bullets</option><option value="statement">Big statement</option><option value="chart">Chart</option><option value="image">Text and image</option><option value="full">Full-bleed image</option></select>
+<label>Chart data, one “Label: value” per line</label><textarea id="eChart" rows="3"></textarea>
+<label>Transition into this slide</label><select id="eTr"><option value="fade">Dissolve</option><option value="slide">Push</option><option value="zoom">Zoom</option><option value="wipe">Wipe</option><option value="none">Cut</option></select>
+<label>Look</label><select id="eTheme"><option value="noir">Noir</option><option value="paper">Paper</option><option value="neon">Neon</option><option value="forest">Forest</option></select>
+<label>Accent colour</label><input id="eAcc" type="color" style="height:38px;padding:2px">
+<div class="row"><button id="bAdd">Add slide</button><button id="bDup">Duplicate</button><button id="bDel">Delete</button><button id="bUp">Move up</button><button id="bDn">Move down</button></div></div>
+<div class="pg" id="pg-i">
+<div class="row"><button id="bImp" class="go">Import from this PC</button><button id="bClr">Remove image</button></div><input id="file" type="file" accept="image/*" hidden>
+<label>Find a web image (free-licence photos from Openverse)</label><div class="row"><input id="wq" style="flex:1" placeholder="e.g. Normandy beach 1944"><button id="bWeb">Search</button></div><div class="grid" id="wres"></div>
+<label>Create an AI image</label><textarea id="aip" rows="2" placeholder="Describe the picture"></textarea><div class="row"><button id="bAi">Create image</button></div>
+<div id="ist" style="color:var(--mu);margin-top:8px"></div></div>
+<div class="pg" id="pg-h"><div class="row"><button id="bSnap" class="go">Save a version now</button></div><div id="hist"></div></div>
+</div></div>
+<div id="show"><canvas id="sc"></canvas></div>
+<script>
+const fs=require('fs'),path=require('path'),os=require('os'),{shell}=require('electron');
+const PptxGenJS=require('pptxgenjs'),{jsPDF}=require('jspdf');
+const $=id=>document.getElementById(id);
+const ROOT=path.join(os.homedir(),'PocketPresenterAI');fs.mkdirSync(path.join(ROOT,'projects'),{recursive:true});
+const THEMES={noir:{bg:'#14120f',fg:'#ece6d6',mu:'#a69f8c'},paper:{bg:'#ece6d6',fg:'#1b1a17',mu:'#5d584a'},neon:{bg:'#07080f',fg:'#ffffff',mu:'#9aa4c4'},forest:{bg:'#10261c',fg:'#e8f0e4',mu:'#9db8a6'}};
+const cfg=(()=>{try{return JSON.parse(fs.readFileSync(path.join(ROOT,'settings.json')))}catch(e){return{}}})();
+const saveCfg=()=>fs.writeFileSync(path.join(ROOT,'settings.json'),JSON.stringify(cfg));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const blank=()=>({id:uid(),title:'Untitled',theme:'noir',accent:'#ff3d9a',slides:[{title:'New slide',bullets:['First point'],notes:'',layout:'bullets',tr:'fade'}]});
+let deck=null,cur=0,abort=null,imgCache={};
+const pdir=id=>path.join(ROOT,'projects',id);
+function save(){fs.mkdirSync(pdir(deck.id),{recursive:true});fs.writeFileSync(path.join(pdir(deck.id),'deck.json'),JSON.stringify(deck));queueSnap()}
+let snapT;function queueSnap(){clearTimeout(snapT);snapT=setTimeout(()=>snap(),8000)}
+function snap(){const h=path.join(pdir(deck.id),'history');fs.mkdirSync(h,{recursive:true});fs.writeFileSync(path.join(h,Date.now()+'.json'),JSON.stringify(deck));
+fs.readdirSync(h).sort().slice(0,-30).forEach(f=>fs.unlinkSync(path.join(h,f)));if($('pg-h').classList.contains('on'))showHist()}
+function projects(){return fs.readdirSync(path.join(ROOT,'projects')).map(id=>{try{const d=JSON.parse(fs.readFileSync(path.join(pdir(id),'deck.json')));return{id,title:d.title,n:d.slides.length,t:fs.statSync(path.join(pdir(id),'deck.json')).mtimeMs}}catch(e){return null}}).filter(Boolean).sort((a,b)=>b.t-a.t)}
+function openDeck(d){deck=d;cur=0;cfg.last=d.id;saveCfg();$('eTheme').value=d.theme;$('eAcc').value=d.accent;render();fill()}
+const wrap=(c,t,x,y,w,lh)=>{let l='';for(const wd of String(t).split(' ')){const n=l?l+' '+wd:wd;if(c.measureText(n).width>w&&l){c.fillText(l,x,y);y+=lh;l=wd}else l=n}c.fillText(l,x,y);return y+lh};
+function img(src,cb){if(!src)return null;if(imgCache[src]&&imgCache[src].complete)return imgCache[src];if(!imgCache[src]){const i=new Image();i.onload=cb||render;i.src=src;imgCache[src]=i}return null}
+function cover(c,i,x,y,w,h){const r=Math.max(w/i.width,h/i.height),sw=w/r,sh=h/r;c.drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,x,y,w,h)}
+function draw(cv,s,W,H){cv.width=W;cv.height=H;const c=cv.getContext('2d'),t=THEMES[deck.theme]||THEMES.noir,m=W*.06,ac=deck.accent;
+c.fillStyle=t.bg;c.fillRect(0,0,W,H);const im=img(s.img);
+if(s.layout==='full'&&im){cover(c,im,0,0,W,H);const g=c.createLinearGradient(0,H*.45,0,H);g.addColorStop(0,'#0000');g.addColorStop(1,'#000c');c.fillStyle=g;c.fillRect(0,0,W,H);
+c.fillStyle='#fff';c.font=`700 ${H*.085}px Bahnschrift,'Arial Narrow',sans-serif`;wrap(c,s.title,m,H*.82,W-2*m,H*.09);return credit()}
+const half=s.layout==='image'&&im,tw=half?W*.5-m:W-2*m;
+if(half){cover(c,im,W*.54,0,W*.46,H)}
+c.fillStyle=ac;c.fillRect(m,H*.08,W*.07,H*.012);
+const big=s.layout==='statement',ts=H*(big?.11:.075);c.fillStyle=t.fg;c.font=`700 ${ts}px Bahnschrift,'Arial Narrow',sans-serif`;
+let y=wrap(c,s.title,m,H*.2,tw,ts*1.1)+H*.03;
+if(s.layout==='chart'&&s.chart&&s.chart.values.length){const v=s.chart.values,mx=Math.max(...v,1),n=v.length,sl=(W-2*m)/n,bh=H*.5,by=H*.86;c.font=`${H*.033}px Cambria,Georgia,serif`;c.textAlign='center';
+v.forEach((x,i)=>{const h=x/mx*bh;c.fillStyle=ac;c.fillRect(m+sl*i+sl*.22,by-h,sl*.56,h);c.fillStyle=t.mu;c.fillText(s.chart.labels[i]||'',m+sl*i+sl/2,by+H*.045);c.fillText(String(x),m+sl*i+sl/2,by-h-H*.015)});c.textAlign='left'}
+else{c.fillStyle=t.mu;c.font=`${H*.042}px Cambria,Georgia,serif`;for(const b of s.bullets||[])y=wrap(c,'– '+b,m,y,tw,H*.065)+H*.018}
+credit();function credit(){if(s.credit){c.font=`${H*.022}px Segoe UI,sans-serif`;c.fillStyle=s.layout==='full'?'#fffc':t.mu;c.fillText(s.credit,m,H*.97)}}}
+function render(){if(cur>=deck.slides.length)cur=deck.slides.length-1;draw($('stage'),deck.slides[cur],1280,720);const st=$('strip');st.innerHTML='';
+deck.slides.forEach((x,i)=>{const d=document.createElement('div');d.className='mt'+(i===cur?' on':'');const cv=document.createElement('canvas');draw(cv,x,320,180);const b=document.createElement('b');b.textContent=i+1;d.append(cv,b);d.onclick=()=>{cur=i;render();fill()};st.append(d)})}
+function fill(){const s=deck.slides[cur];$('eTitle').value=s.title;$('eBul').value=(s.bullets||[]).join('\n');$('eNotes').value=s.notes||'';$('eLay').value=s.layout||'bullets';$('eTr').value=s.tr||'fade';
+$('eChart').value=s.chart?s.chart.labels.map((l,i)=>l+': '+s.chart.values[i]).join('\n'):''}
+function edit(){const s=deck.slides[cur];s.title=$('eTitle').value;s.bullets=$('eBul').value.split('\n').filter(Boolean);s.notes=$('eNotes').value;s.layout=$('eLay').value;s.tr=$('eTr').value;
+const r=$('eChart').value.split('\n').map(x=>x.split(':')).filter(x=>x.length>1&&!isNaN(parseFloat(x[1])));s.chart=r.length?{labels:r.map(x=>x[0].trim()),values:r.map(x=>parseFloat(x[1]))}:null;save();render()}
+['eTitle','eBul','eNotes','eChart'].forEach(i=>$(i).oninput=edit);['eLay','eTr'].forEach(i=>$(i).onchange=edit);
+$('eTheme').onchange=()=>{deck.theme=$('eTheme').value;save();render()};$('eAcc').oninput=()=>{deck.accent=$('eAcc').value;save();render()};
+const mut=f=>{f();save();render();fill()};
+$('bAdd').onclick=()=>mut(()=>{deck.slides.splice(cur+1,0,{title:'New slide',bullets:[],notes:'',layout:'bullets',tr:'fade'});cur++});
+$('bDup').onclick=()=>mut(()=>{deck.slides.splice(cur+1,0,JSON.parse(JSON.stringify(deck.slides[cur])));cur++});
+$('bDel').onclick=()=>deck.slides.length>1&&mut(()=>deck.slides.splice(cur,1));
+$('bUp').onclick=()=>cur>0&&mut(()=>{[deck.slides[cur-1],deck.slides[cur]]=[deck.slides[cur],deck.slides[cur-1]];cur--});
+$('bDn').onclick=()=>cur<deck.slides.length-1&&mut(()=>{[deck.slides[cur+1],deck.slides[cur]]=[deck.slides[cur],deck.slides[cur+1]];cur++});
+$('bNew').onclick=()=>{snap();openDeck(blank());save()};
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button,.pg').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('pg-'+b.dataset.p).classList.add('on');if(b.dataset.p==='h')showHist()});
+function showHist(){const h=$('hist');h.innerHTML='';const dir=path.join(pdir(deck.id),'history');const fl=fs.existsSync(dir)?fs.readdirSync(dir).sort().reverse():[];
+if(!fl.length)h.innerHTML='<p style="color:var(--mu)">No versions yet. Versions are saved automatically as you edit.</p>';
+fl.forEach(f=>{const d=document.createElement('div');d.className='h';const s=document.createElement('span');s.textContent=new Date(+f.replace('.json','')).toLocaleString();const b=document.createElement('button');b.textContent='Restore';
+b.onclick=()=>{snap();const o=JSON.parse(fs.readFileSync(path.join(dir,f)));o.id=deck.id;openDeck(o);save();$('st').textContent='Restored an earlier version. The version you left was saved too.'};d.append(s,b);h.append(d)})}
+$('bSnap').onclick=()=>{snap();showHist()};
+$('bOpen').onclick=()=>{document.querySelector('#tabs button[data-p=h]').click();const h=$('hist');const ps=projects();h.insertAdjacentHTML('afterbegin','<div id="plist"><label>All projects</label></div>');
+ps.forEach(p=>{const d=document.createElement('div');d.className='h';d.innerHTML='<span></span>';d.firstChild.textContent=`${p.title} (${p.n} slides)`;const b=document.createElement('button');b.textContent='Open';b.onclick=()=>{snap();openDeck(JSON.parse(fs.readFileSync(path.join(pdir(p.id),'deck.json'))))};d.append(b);$('plist').append(d)})};
+/* images */
+const setImg=(url,credit,layout)=>{const s=deck.slides[cur];s.img=url;s.credit=credit||'';if(!['image','full'].includes(s.layout))s.layout=layout||'image';save();render();fill()};
+function shrink(blob){return new Promise((ok,no)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{const r=Math.min(1,1600/i.width),cv=document.createElement('canvas');cv.width=i.width*r;cv.height=i.height*r;cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.85))};i.onerror=no;i.src=u})}
+$('bImp').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(f){setImg(await shrink(f),'')}e.target.value=''};
+$('bClr').onclick=()=>{const s=deck.slides[cur];delete s.img;s.credit='';if(['image','full'].includes(s.layout))s.layout='bullets';save();render();fill()};
+$('bWeb').onclick=async()=>{const q=$('wq').value.trim();if(!q)return;$('ist').textContent='Searching…';
+try{const r=await(await fetch('https://api.openverse.org/v1/images/?page_size=8&license_type=commercial&q='+encodeURIComponent(q))).json();const g=$('wres');g.innerHTML='';
+(r.results||[]).forEach(x=>{const i=document.createElement('img');i.src=x.thumbnail||x.url;i.title=x.title;i.onclick=async()=>{$('ist').textContent='Downloading…';try{const b=await(await fetch(x.url)).blob();setImg(await shrink(b),`Photo: ${x.creator||'Unknown'} · ${(x.license||'').toUpperCase()} ${x.license_version||''} · via Openverse`);$('ist').textContent='Added with credit line.'}catch(e){$('ist').textContent='Could not download that image. Try another.'}};g.append(i)});
+$('ist').textContent=(r.results||[]).length?'Click a photo to use it. A credit line is added.':'No results. Try different words.'}catch(e){$('ist').textContent='Search needs an internet connection.'}};
+$('bAi').onclick=async()=>{const p=$('aip').value.trim();if(!p)return;$('ist').textContent='Creating image…';
+try{const r=await fetch('https://image.pollinations.ai/prompt/'+encodeURIComponent(p)+'?width=1600&height=900&nologo=true');if(!r.ok)throw 0;setImg(await shrink(await r.blob()),'AI-generated image','full');$('ist').textContent='Image added.'}catch(e){$('ist').textContent='Image creation failed. It needs an internet connection.'}};
+/* AI writing */
+$('prov').value=cfg.prov||'claude';$('key').value=cfg.key||'';$('model').value=cfg.model||'';
+function provUI(){$('kl').style.display=$('key').style.display=$('prov').value==='claude'?'':'none';if(!$('model').value||['claude-sonnet-5-5','gemma3:4b'].includes($('model').value))$('model').value=$('prov').value==='claude'?'claude-sonnet-5-5':'gemma3:4b'}
+$('prov').onchange=()=>{provUI();keep()};provUI();const keep=()=>{cfg.prov=$('prov').value;cfg.key=$('key').value;cfg.model=$('model').value;saveCfg()};$('key').oninput=$('model').oninput=keep;
+const SYS=`You are an expert presentation writer. Reply with JSON only. Slide: {"title":str,"bullets":[max 4 short strings],"notes":"60-100 word speaker script","layout":"bullets"|"statement"|"chart"|"image","imageQuery":"2-4 word photo search","chart":null or {"labels":[str],"values":[number]}}. Use a chart only for real numbers.`;
+const pick=s=>{const a=Math.min(...['[','{'].map(k=>s.indexOf(k)).filter(i=>i>=0)),b=Math.max(s.lastIndexOf(']'),s.lastIndexOf('}'));return JSON.parse(s.slice(a,b+1))};
+async function llm(user,sig){const web=$('web').checked;
+if($('prov').value==='ollama'){const r=await fetch('http://localhost:11434/api/generate',{method:'POST',signal:sig,body:JSON.stringify({model:$('model').value,prompt:SYS+'\n'+user,format:'json',stream:false})});if(!r.ok)throw new Error('Ollama is not running or the model is missing.');return pick((await r.json()).response)}
+if(!$('key').value)throw new Error('Paste your Claude API key first.');
+const body={model:$('model').value,max_tokens:8000,system:SYS,messages:[{role:'user',content:user}]};if(web)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:5}];
+const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:sig,headers:{'content-type':'application/json','x-api-key':$('key').value,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
+const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||'API error '+r.status);return pick(j.content.filter(x=>x.type==='text').map(x=>x.text).join(''))}
+$('bGen').onclick=async()=>{const n=Math.max(1,+$('count').value||10),topic=$('topic').value.trim();if(!topic)return;snap();abort=new AbortController();$('bGen').disabled=true;const ctx=`Topic: ${topic}. Audience/tone: ${$('aud').value}.`;
+try{$('st').textContent='Outlining…';const ol=await llm(`${ctx}\nReturn {"title":str,"slides":[{"title":str,"point":str}]} with exactly ${n} slides.`,abort.signal);
+const nd=blank();nd.title=ol.title;nd.theme=deck.theme;nd.accent=deck.accent;nd.slides=[];deck=nd;const B=$('prov').value==='ollama'?2:5;
+for(let i=0;i<ol.slides.length;i+=B){const part=ol.slides.slice(i,i+B);$('st').textContent=`Writing slides ${i+1}–${i+part.length} of ${ol.slides.length}…`;
+let r=await llm(`${ctx}\nDeck: ${ol.title}. Write full slides for: ${JSON.stringify(part)}\nReturn a JSON array.`,abort.signal);if(!Array.isArray(r))r=r.slides||[r];
+r.forEach(s=>deck.slides.push({title:s.title,bullets:s.bullets||[],notes:s.notes||'',layout:s.layout||'bullets',chart:s.chart||null,imageQuery:s.imageQuery,tr:'fade'}));cur=0;save();render();fill()}
+$('st').textContent=`Done: ${deck.slides.length} slides. Open the Images tab to add pictures.`}catch(e){$('st').textContent=abort.signal.aborted?'Stopped.':e.message}$('bGen').disabled=false};$('bStop').onclick=()=>abort&&abort.abort();
+/* slideshow with transitions */
+const sh=$('show'),sc=$('sc');let pi=0,busy=false;const off=()=>document.createElement('canvas');
+function fit(){const r=Math.min(innerWidth/16,innerHeight/9);return[Math.floor(r*16),Math.floor(r*9)]}
+function still(i){const[w,h]=fit();draw(sc,deck.slides[i],w,h)}
+function go(to){if(busy||to<0||to>=deck.slides.length)return;const[w,h]=fit(),a=off(),b=off();draw(a,deck.slides[pi],w,h);draw(b,deck.slides[to],w,h);const tr=deck.slides[to].tr||'fade',fwd=to>pi;pi=to;
+if(tr==='none'||matchMedia('(prefers-reduced-motion:reduce)').matches){still(to);return}
+busy=true;sc.width=w;sc.height=h;const c=sc.getContext('2d'),t0=performance.now(),D=700;
+(function f(now){const p=Math.min(1,(now-t0)/D),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;c.globalAlpha=1;c.clearRect(0,0,w,h);
+if(tr==='fade'){c.drawImage(a,0,0);c.globalAlpha=e;c.drawImage(b,0,0)}
+else if(tr==='slide'){const d=fwd?-1:1;c.drawImage(a,d*e*w,0);c.drawImage(b,d*e*w-d*w,0)}
+else if(tr==='zoom'){c.drawImage(a,0,0);const s=1.25-.25*e;c.globalAlpha=e;c.drawImage(b,w/2-w*s/2,h/2-h*s/2,w*s,h*s)}
+else{c.drawImage(a,0,0);c.save();c.beginPath();c.rect(0,0,w*e,h);c.clip();c.drawImage(b,0,0);c.restore()}
+if(p<1)requestAnimationFrame(f);else{busy=false;still(pi)}})(t0)}
+$('bPlay').onclick=()=>{pi=cur;sh.style.display='flex';sh.requestFullscreen().catch(()=>{});still(pi)};
+addEventListener('keydown',e=>{if(sh.style.display!=='flex')return;if(['ArrowRight',' ','PageDown','Enter'].includes(e.key))go(pi+1);else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(pi-1);else if(e.key==='Escape'){sh.style.display='none';document.fullscreenElement&&document.exitFullscreen();cur=pi;render();fill()}});
+sh.onclick=()=>go(pi+1);addEventListener('resize',()=>sh.style.display==='flex'&&!busy&&still(pi));
+/* exports */
+const outDir=()=>{const d=path.join(os.homedir(),'Documents','PocketPresenterAI');fs.mkdirSync(d,{recursive:true});return d};
+const nm=ext=>(deck.title||'deck').replace(/[^\w-]+/g,'_')+'.'+ext;
+function done(f){$('st').textContent='Saved: '+f;shell.showItemInFolder(f)}
+async function makePptx(){const t=THEMES[deck.theme],p=new PptxGenJS(),hx=c=>c.replace('#','');p.layout='LAYOUT_WIDE';
+for(const s of deck.slides){const sl=p.addSlide();sl.background={color:hx(t.bg)};const half=s.layout==='image'&&s.img,full=s.layout==='full'&&s.img;
+if(s.img&&(half||full))sl.addImage(half?{data:s.img,x:7.2,y:0,w:6.13,h:7.5,sizing:{type:'cover',w:6.13,h:7.5}}:{data:s.img,x:0,y:0,w:13.33,h:7.5,sizing:{type:'cover',w:13.33,h:7.5}});
+sl.addShape(p.ShapeType.rect,{x:.8,y:.6,w:.9,h:.08,fill:{color:hx(deck.accent)}});
+sl.addText(s.title,{x:.8,y:.85,w:half?6.2:11.7,h:1.4,fontFace:'Bahnschrift',fontSize:full?44:38,bold:true,color:full?'FFFFFF':hx(t.fg),valign:'top',...(full?{y:5.2}:{})});
+if(s.layout==='chart'&&s.chart)sl.addChart(p.charts.BAR,[{name:s.title,labels:s.chart.labels,values:s.chart.values}],{x:.8,y:2.3,w:11.7,h:4.6,chartColors:[hx(deck.accent)],catAxisLabelColor:hx(t.mu),valAxisLabelColor:hx(t.mu),showLegend:false});
+else if(!full&&s.bullets&&s.bullets.length)sl.addText(s.bullets.map(b=>({text:b,options:{bullet:true,breakLine:true}})),{x:.8,y:2.3,w:half?6.2:11.7,h:4.6,fontFace:'Cambria',fontSize:22,color:hx(t.mu),valign:'top',paraSpaceAfter:10});
+if(s.credit)sl.addText(s.credit,{x:.8,y:7.05,w:11,h:.3,fontSize:10,color:full?'FFFFFF':hx(t.mu)});if(s.notes)sl.addNotes(s.notes)}
+const f=path.join(outDir(),nm('pptx'));fs.writeFileSync(f,Buffer.from(await p.write({outputType:'arraybuffer'})));return f}
+$('bPptx').onclick=async()=>done(await makePptx());
+$('bCanva').onclick=async()=>{const f=await makePptx();$('st').textContent='PPTX saved. In Canva choose Create → Import file and pick it.';shell.showItemInFolder(f);shell.openExternal('https://www.canva.com/')};
+$('bPdf').onclick=()=>{const d=new jsPDF({orientation:'landscape',unit:'px',format:[1280,720]}),cv=document.createElement('canvas');deck.slides.forEach((s,i)=>{if(i)d.addPage([1280,720],'landscape');draw(cv,s,1280,720);d.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,1280,720)});
+const f=path.join(outDir(),nm('pdf'));fs.writeFileSync(f,Buffer.from(d.output('arraybuffer')));done(f)};
+$('bPng').onclick=()=>{const cv=document.createElement('canvas');let last;deck.slides.forEach((s,i)=>{draw(cv,s,1920,1080);last=path.join(outDir(),`${nm('')}slide_${String(i+1).padStart(2,'0')}.png`);fs.writeFileSync(last,Buffer.from(cv.toDataURL('image/png').split(',')[1],'base64'))});done(last)};
+/* start */
+const ps=projects();let first=null;try{first=cfg.last&&JSON.parse(fs.readFileSync(path.join(pdir(cfg.last),'deck.json')))}catch(e){}
+openDeck(first||blank());
+</script></body></html>

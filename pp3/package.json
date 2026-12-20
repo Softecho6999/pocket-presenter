@@ -1,0 +1,5 @@
+{"name":"pocket-presenter-ai","version":"0.3.0","description":"AI presentation maker","main":"main.js","author":"Pocket Presenter","license":"MIT",
+"scripts":{"start":"electron .","dist":"electron-builder --win --publish never"},
+"dependencies":{"pptxgenjs":"3.12.0","jspdf":"2.5.1"},
+"devDependencies":{"electron":"33.2.1","electron-builder":"25.1.8"},
+"build":{"appId":"ai.pocketpresenter.app","productName":"Pocket Presenter AI","files":["main.js","index.html","package.json"],"win":{"target":["nsis","portable"]},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true}}}
